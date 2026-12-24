@@ -58,8 +58,14 @@ jobs:
       - name: Check version tag and build
         run: |
           version=$(ruby -e 'puts Gem::Specification.load("huginn_fileferry_agent.gemspec").version')
-          test "$(git rev-parse "refs/tags/v$version^{commit}")" = "$GITHUB_SHA"
+          tag="refs/tags/v$version"
+          git merge-base --is-ancestor "$tag" "$GITHUB_SHA"
+          # Permit release workflow fixes after tagging, but never change the tagged source.
+          git diff --exit-code "$tag" "$GITHUB_SHA" -- . ':(exclude).github/workflows/release.yml'
+          git checkout --detach "$tag"
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           gem build huginn_fileferry_agent.gemspec --strict
       - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with:
+          owner: '259580'
       - run: gem push huginn_fileferry_agent-*.gem
