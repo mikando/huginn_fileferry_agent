@@ -1,0 +1,40 @@
+name: ffhuginn-test
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: huginn_test
+      MYSQL_USER: huginn
+      MYSQL_PASSWORD: local-test-only
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  tests:
+    image: huginn/huginn@sha256:9958afd9ecf68c008d0a39e312a5af69292d82cedeca86c7bdcef5449719a918
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      RAILS_ENV: production
+      ON_HEROKU: "true"
+      DATABASE_ADAPTER: mysql2
+      DATABASE_HOST: db
+      DATABASE_USERNAME: huginn
+      DATABASE_PASSWORD: local-test-only
+      DATABASE_NAME: huginn_test
+    volumes:
+      - ./huginn_fileferry_agent.gemspec:/plugin/huginn_fileferry_agent.gemspec:ro
+      - ./lib:/plugin/lib:ro
+      - ./test:/plugin/test:ro
+      - ./examples:/plugin/examples:ro
+      - ./README.md:/plugin/README.md:ro
+      - ./LICENSE:/plugin/LICENSE:ro
+    entrypoint: ["/bin/bash", "/plugin/test/run.sh"]
+networks:
+  default:
+    internal: true

@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "name": "Share a FileFerry credit report",
+  "description": "Run Check credits manually to generate a one-day CSV link. Each run consumes credits. The final agent formats a message without sending it.",
+  "source_url": false,
+  "guid": "1f27886303b54196bcc6b0acaa7b1535",
+  "tag_fg_color": "#ffffff",
+  "tag_bg_color": "#0645e8",
+  "agents": [
+    {
+      "type": "Agents::FileFerryGetCreditsAgent",
+      "name": "Check credits",
+      "guid": "0b87531620034566967846a2f444ea43",
+      "schedule": "never",
+      "options": {
+        "upload_credential": "fileferry_upload_token"
+      },
+      "disabled": false,
+      "keep_events_for": 86400,
+      "propagate_immediately": false
+    },
+    {
+      "type": "Agents::FileFerryShareFileAgent",
+      "name": "Share a one-day CSV",
+      "guid": "ae78998a58514ea990c5fb1a5eba6b0b",
+      "options": {
+        "upload_credential": "fileferry_upload_token",
+        "mode": "text",
+        "file_name": "fileferry-credits.csv",
+        "content": "storage_byte_days,download_bytes\r\n{{ remainingStorageByteDays }},{{ remainingBandwidthBytes }}\r\n",
+        "keep_for_days": "1",
+        "direct_download": false,
+        "password_credential": "",
+        "logo_url": ""
+      },
+      "disabled": false,
+      "keep_events_for": 86400,
+      "propagate_immediately": false
+    },
+    {
+      "type": "Agents::EventFormattingAgent",
+      "name": "Prepare message",
+      "guid": "fe19d60ff71a4c3784c24ddd48da3c98",
+      "options": {
+        "mode": "clean",
+        "instructions": {
+          "subject": "FileFerry credit report",
+          "message": "Download {{ fileName }} within one day: {{ downloadUrl }}"
+        }
+      },
+      "disabled": false,
+      "keep_events_for": 86400,
+      "propagate_immediately": false
+    }
+  ],
+  "links": [
+    {
+      "source": 0,
+      "receiver": 1
+    },
+    {
+      "source": 1,
+      "receiver": 2
+    }
+  ],
+  "control_links": []
+}
