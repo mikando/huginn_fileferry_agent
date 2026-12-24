@@ -1,11 +1,43 @@
-name: Publish to RubyGems
-on: workflow_dispatch
+name: Release FileFerry
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency: rubygems
 jobs:
   verify:
     uses: ./.github/workflows/test.yml
+  github-release:
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '4.0'
+      - name: Build tagged gem
+        run: |
+          version=$(ruby -e 'puts Gem::Specification.load("huginn_fileferry_agent.gemspec").version')
+          test "$GITHUB_REF_NAME" = "v$version"
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          gem build huginn_fileferry_agent.gemspec --strict
+          sha256sum *.gem > SHA256SUMS
+      - name: Attach the gem and example scenario
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "FileFerry for Huginn $GITHUB_REF_NAME" \
+            --notes "Share files with expiring links and check FileFerry credits in Huginn. Import credit-report.json to try the example. See the README for installation and credential setup." \
+            huginn_fileferry_agent-*.gem SHA256SUMS examples/credit-report.json
   publish:
     needs: verify
     if: github.ref == 'refs/heads/main'
@@ -27,6 +59,7 @@ jobs:
         run: |
           version=$(ruby -e 'puts Gem::Specification.load("huginn_fileferry_agent.gemspec").version')
           test "$(git rev-parse "refs/tags/v$version^{commit}")" = "$GITHUB_SHA"
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           gem build huginn_fileferry_agent.gemspec --strict
       - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
       - run: gem push huginn_fileferry_agent-*.gem
